@@ -71,6 +71,7 @@
 
   /* ---------- ana sayfa ---------- */
   let lastShown = null;
+  let subTier = 1;
   function home() {
     const { st, an } = ctx();
     if (!an) {
@@ -127,10 +128,33 @@
     const quotaPerDay = ceil && rem > 0 ? (ceil.m3 - used) / remWhole : dLimit;
     const fullQ = ceil ? an.parts.reduce((a, x) => a + ceil.m3 * st.correction * x.daysInPeriod / an.totalDays * E.netPrice(x.ym, 1, st), 0) * E.gross(st) : null;
 
+    // Sayaç göstergesi: elle girilen kullanım yalnızca son okuma değişmediyse geçerlidir
+    const man = ctx().p.manual;
+    const manual = man && man.endTs === an.end.ts ? man.used : null;
+    const odoVal = manual != null ? manual : used;
+    const units = Math.min(9999999, Math.round(odoVal * 1000));
+    const drum = (k) => `<div class="drum"><div class="strip" data-d="${Math.floor(units / Math.pow(10, k)) % 10}" style="transform:translateY(0)">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<div>${n}</div>`).join('')}</div></div>`;
+    const odo = `<div class="odo"><div class="grp">${[6, 5, 4, 3].map(drum).join('')}<span class="comma">,</span></div><div class="grp dec"><div class="in">${[2, 1, 0].map(drum).join('')}</div></div></div>
+      <div class="odocap" data-act="setused">${manual != null ? 'Elle girilen dönem tüketimi' : 'Bu dönem kullandığınız gaz'} · değiştirmek için dokunun</div>`;
+    // Devlet desteği kartı
+    const ym0 = an.current.ym;
+    const perM3 = st.correction * E.netPrice(ym0, subTier, st) * E.gross(st);
+    const vFull = ceil ? ceil.m3 : used;
+    const sup = (v) => v * perM3, fre = (v) => E.unsubsidized(v, st);
+    const subRow = (lab, a, b, color, bold) => `<tr style="color:${color};${bold ? 'font-weight:800' : ''}"><td>${lab}</td><td>${tl(a)}</td><td>${tl(b)}</td></tr>`;
+    const share = fre(used) > 0 ? sup(used) / fre(used) * 100 : 0;
+    const subsidy = `<div class="card"><div class="h">Devlet desteği</div>
+      <div style="text-align:center"><div class="seg2"><button data-sub="1" class="${subTier === 1 ? 'on' : ''}">Kademe 1</button><button data-sub="2" class="${subTier === 2 ? 'on' : ''}">Kademe 2</button></div></div>
+      <table class="sub"><tr><th></th><th>Şu ana kadar</th><th>Kota dolunca</th></tr>
+        ${subRow('Desteksiz tutar', fre(used), fre(vFull), 'inherit')}
+        ${subRow('Devlet öder', Math.max(0, fre(used) - sup(used)), Math.max(0, fre(vFull) - sup(vFull)), GREEN)}
+        ${subRow('Sen ödersin', sup(used), sup(vFull), '#8E1B3A', true)}</table>
+      <div class="small muted" style="margin-top:8px">Seçili kademede senin payın yaklaşık %${nf(share, 0)}. Tutarlar KDV dahil tahmindir; tüm tüketim seçili kademeden hesaplanır.</div></div>`;
     return `
     <div class="row spread"><div class="muted small" style="font-weight:600">📅 ${dm(an.startDate)} – ${dm(an.periodEnd)} dönemi</div>
       <span class="badge" style="--c1:${bc[0]};--c2:${bc[1]}"><i></i><span>${badgeTxt}</span></span></div>
-    <div class="card" style="margin-top:12px">
+    ${odo}
+    <div class="card" style="margin-top:6px">
       <div class="sep"></div>
       <div class="bill" id="bill" style="--tone:${tone}"><div class="bg"><div class="ring"></div><div class="ring"></div><div class="ring"></div>${ICON[icon]}</div>
         <div class="in"><div class="lab"><span>🧾</span>Şu ana kadarki faturanız</div>
@@ -149,7 +173,12 @@
       <div class="two"><div><div class="t small muted">Dönem sonu tahmini tüketim</div><div class="v">${nf(projM, 0)} m³</div><div style="color:var(--accent);font-weight:700">${tl(an.costProjected)}</div><div class="small muted">destekli fiyatla</div></div>
         <div class="div"></div>
         <div><div class="t small muted">Kota tamamen kullanılırsa</div><div class="v" style="color:var(--accent)">${fullQ != null ? tl(fullQ) : '—'}</div></div></div>
-    </div>`;
+    </div>${subsidy}`;
+  }
+  function animateDrums() {
+    const strips = document.querySelectorAll('.drum .strip');
+    if (!strips.length) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => strips.forEach((el) => { el.style.transform = `translateY(${-el.dataset.d * 1.25}em)`; })));
   }
   function animateAmount() {
     const el = $('#amt'); if (!el) return;
@@ -222,6 +251,17 @@
         <div class="small muted">${dm(e.start)} – ${dm(e.end)} · ${tl(e.cost)}</div><div class="pbar"><i style="width:${e.used / max * 100}%;background:${e.t2 ? RED : GREEN}"></i></div></div>`).join('');
     }
     html += '</div>';
+    const months = E.monthly(ctx().R, st).slice(-12);
+    if (months.length) {
+      const mx = Math.max(...months.map((m) => Math.max(m.used, m.limit)), 1);
+      html += `<div class="card"><div class="h">Aylık tüketim</div><div class="cols">${months.map((m) => {
+        const c = m.tier === 2 ? RED : m.limit > 0 && m.used / m.limit >= 0.85 ? AMBER : GREEN;
+        return `<div class="col"><div class="v">${nf(m.used, 0)}</div><div style="position:relative;width:100%;height:150px"><div class="bx" style="position:absolute;left:15%;right:15%;bottom:0;width:auto;height:${m.used / mx * 150}px;background:${c}"></div>${m.limit > 0 ? `<div class="lm" style="bottom:${m.limit / mx * 150}px;left:5%;right:5%"></div>` : ''}</div><div class="lb">${MON3[E.ymParts(m.ym).m - 1]}</div></div>`;
+      }).join('')}</div><div class="small muted" style="margin-top:6px">Kesik çizgi: aylık Kademe 1 sınırı · Kırmızı: Kademe 2 · Sarı: sınıra yakın · Yeşil: sınırın altında</div></div>`;
+      const yr = new Date().getFullYear();
+      const ym = E.monthly(ctx().R, st).filter((m) => E.ymParts(m.ym).y === yr);
+      html += `<div class="card"><div class="small muted">${yr} toplamı</div><div style="font-size:26px;font-weight:800">${nf(ym.reduce((a, m) => a + m.used, 0), 0)} m³</div><div style="color:var(--accent);font-weight:700">${tl(ym.reduce((a, m) => a + m.cost, 0))}</div></div>`;
+    }
     const cur = new Date().getMonth();
     const lim = E.CITY_LIMITS[st.city] || E.CITY_LIMITS['Denizli'];
     const row = (i) => `<tr class="${i === cur ? 'cur' : ''}"><td>${E.MONTHS[i]}</td><td style="text-align:right">${nf(lim[i], 2)} Sm³</td></tr>`;
@@ -290,6 +330,16 @@
       save(); dlg.close(); render();
     };
   }
+  function openUsed() {
+    const { p, an } = ctx(); if (!an) return;
+    const man = p.manual && p.manual.endTs === an.end.ts ? p.manual.used : null;
+    dlg.innerHTML = `<div class="h" style="font-size:18px">Dönem tüketimi (m³)</div><label class="f"><span>Sayaçta göstermek için kullanılan m³</span><input type="text" inputmode="decimal" id="uv" value="${man != null ? String(man).replace('.', ',') : ''}" autofocus></label>
+      <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" id="uc" type="button">Okumaya dön</button><button class="btn" id="cx" type="button">İptal</button><button class="btn p" id="us" type="button">Uygula</button></div>`;
+    dlg.showModal();
+    $('#cx').onclick = () => dlg.close();
+    $('#uc').onclick = () => { delete p.manual; save(); dlg.close(); render(); };
+    $('#us').onclick = () => { const v = num($('#uv').value); if (!isFinite(v) || v < 0) return toast('Geçerli bir değer gir'); p.manual = { used: v, endTs: an.end.ts }; save(); dlg.close(); render(); };
+  }
   function openActual(key) {
     const p = P(); const cur = (p.bills[key] || {}).actual;
     dlg.innerHTML = `<div class="h" style="font-size:18px">Gerçek fatura tutarı</div><label class="f"><span>Faturada yazan ödenecek tutar (₺)</span><input type="text" inputmode="decimal" id="av" value="${cur != null ? String(cur).replace('.', ',') : ''}" autofocus></label>
@@ -311,10 +361,10 @@
     const body = page === 'home' ? home() : page === 'hist' ? hist() : page === 'stats' ? stats() : settings();
     const fabAdd = page === 'hist' && histTab === 'rd' ? '<button class="fab" data-act="add">+ Yeni okuma</button>' : '';
     $('#app').innerHTML = tabs + body + fabAdd;
-    if (page === 'home') animateAmount();
+    if (page === 'home') { animateAmount(); animateDrums(); }
   }
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-nav],[data-prof],[data-tab],[data-act],[data-edit],[data-del],[data-paid],[data-actual]');
+    const t = e.target.closest('[data-nav],[data-prof],[data-tab],[data-act],[data-sub],[data-edit],[data-del],[data-paid],[data-actual]');
     if (!t) return;
     const p = P();
     if (t.dataset.nav) { S.page = t.dataset.nav; save(); render(); window.scrollTo(0, 0); }
@@ -325,6 +375,8 @@
     else if (t.dataset.paid) { const m = p.bills[t.dataset.paid] || {}; m.paid = !m.paid; p.bills[t.dataset.paid] = m; save(); render(); }
     else if (t.dataset.actual) openActual(t.dataset.actual);
     else if (t.dataset.act === 'add') openAdd();
+    else if (t.dataset.act === 'setused') openUsed();
+    else if (t.dataset.sub) { subTier = +t.dataset.sub; render(); }
     else if (t.dataset.act === 'autoend') { p.settings.openStartDate = ''; p.settings.openEndDate = ''; save(); render(); }
     else if (t.dataset.act === 'export') {
       const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
@@ -346,5 +398,6 @@
     else if (t.id === 'openEnd') { const an = ctx().an; if (an) { p.settings.openStartDate = E.iso(an.startDate); p.settings.openEndDate = t.value; save(); render(); } }
   });
   render();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* yoksay */ }
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -261,11 +261,31 @@
     }).sort((a, b) => a.start - b.start);
   }
 
+
+  // Takvim aylarına göre toplam: biten faturalar + açık dönem payları (Android'deki Engine.monthly)
+  function monthly(all, st) {
+    const factor = gross(st);
+    const acc = new Map();
+    const add = (ym, used, lim, n, tiered, tier) => {
+      const a = acc.get(ym) || { ym, used: 0, limit: 0, days: 0, tier: 1, cost: 0, tiered: false };
+      a.used += used; a.limit += lim; a.days += n; a.tiered = a.tiered || tiered;
+      if (tier === 2) a.tier = 2;
+      a.cost += used * netPrice(ym, tier, st) * factor;
+      acc.set(ym, a);
+    };
+    const bills = completedBills(all, st);
+    bills.forEach((b) => b.parts.forEach((x) => add(x.ym, x.used, x.limit, x.days, x.tiered, x.tier)));
+    const lastEnd = bills.length ? bills[bills.length - 1].end : null;
+    const p = analyze(all, st);
+    if (p && (!lastEnd || p.startDate >= lastEnd)) p.parts.forEach((x) => add(x.ym, x.used, x.limit, x.daysInPeriod, x.tiered, x.tierNow));
+    return [...acc.values()].sort((a, b) => ymCmp(a.ym, b.ym));
+  }
+
   const api = {
     DAY, KDV, MONTHS, CITY_LIMITS, DEFAULT_SETTINGS, HOME_SEEDS,
     sod, dateOf, addDays, addMonths, iso, parseIso, daysBetween, ymOf, ymParts, ymLen, ymAdd, ymCmp, monthName,
     isTiered, cities, monthlyLimit, dailyLimit, heatFactor, netPrice, gross, unsubsidized,
-    dailyUse, flaggedStart, periodEndFor, analyze, billManual, manualPairs, completedBills, nameByEnd, nameByStart, nameOf, sortR,
+    dailyUse, flaggedStart, periodEndFor, analyze, billManual, manualPairs, completedBills, monthly, nameByEnd, nameByStart, nameOf, sortR,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -80,6 +80,30 @@ input,select{font:inherit;color:var(--ink)}
 .btn{border:0;border-radius:12px;padding:10px 16px;background:var(--surface2);font-weight:600}
 .btn.p{background:var(--ink);color:var(--bg)}.btn.d{color:var(--red)}
 .btn.w{width:100%}
+
+/* sayaç (odometer) */
+.odo{display:flex;justify-content:center;align-items:center;margin:16px 0 4px;--cell:clamp(28px,9.5vw,46px)}
+.odo .grp{display:flex;align-items:center;background:#0A0A0A;padding:8px 4px 8px 10px;border-radius:16px 0 0 16px}
+.odo .grp.dec{background:#E8312B;padding:8px;border-radius:0 16px 16px 0}
+.odo .grp.dec .in{display:flex;background:#0A0A0A;border-radius:6px;padding:0 2px}
+.odo .comma{color:#F1F1F1;font-size:calc(var(--cell)*.9);font-weight:300;padding:0 2px;transform:translateY(18%)}
+.drum{width:.72em;height:1.25em;overflow:hidden;background:linear-gradient(#0A0A0A,#2B2B2B 50%,#0A0A0A);color:#F1F1F1;font-size:var(--cell);font-weight:600;text-align:center;border-radius:4px;margin:0 1px;font-variant-numeric:tabular-nums}
+.drum .strip{transition:transform 1.6s cubic-bezier(.4,0,.2,1)}
+.drum .strip div{height:1.25em;line-height:1.25em}
+.odocap{text-align:center;font-size:12px;color:var(--muted);margin-bottom:10px;cursor:pointer}
+/* istatistik grafiği ve destek kartı */
+.cols{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:10px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.col .bx{position:relative;width:70%;border-radius:6px 6px 0 0;min-height:2px}
+.col .lm{position:absolute;height:0;border-top:2px dashed rgba(60,60,60,.7)}
+.col .v{font-size:10px;margin-bottom:2px;color:var(--muted)}
+.col .lb{font-size:10px;margin-top:4px;color:var(--muted)}
+.sub{width:100%;border-collapse:collapse;font-size:14px}
+.sub td{padding:6px 0}.sub td+td{text-align:right;white-space:nowrap;font-weight:600}
+.sub th{font-size:12px;font-weight:500;color:var(--muted);text-align:right;padding-bottom:4px}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:2px;margin-bottom:10px}
+.seg2 button{border:0;background:none;padding:5px 16px;border-radius:99px;color:var(--muted);font-weight:600}
+.seg2 button.on{background:var(--ink);color:var(--bg)}
 /* alt menü */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav button{flex:1;border:0;background:none;padding:6px 0;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
